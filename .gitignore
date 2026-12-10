@@ -1,0 +1,6 @@
+app/config/local.php
+storage/backups/*
+!storage/backups/.htaccess
+storage/logs/*
+!storage/logs/.htaccess
+storage/sim_sms/*

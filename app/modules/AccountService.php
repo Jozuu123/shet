@@ -31,18 +31,22 @@ final class AccountService
         return $body . self::luhnDigit($body);
     }
 
-    /** Opens a zero-balance account; retries on the (rare) unique-number collision. */
-    public static function open(int $customerId, int $typeId, int $actorId): array
+    /**
+     * Opens a zero-balance account; retries on the (rare) unique-number collision.
+     * $pendingApproval: self-registration — the account starts Inactive until an employee approves the customer.
+     */
+    public static function open(int $customerId, int $typeId, int $actorId, bool $pendingApproval = false): array
     {
         if (!Db::value('SELECT 1 FROM account_types WHERE id = ?', [$typeId])) throw new DomainError('Unknown account type.');
         $cust = Db::one('SELECT c.id, c.user_id, u.status FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$customerId]);
         if (!$cust) throw new DomainError('Customer not found.');
-        if ($cust['status'] !== 'active') throw new DomainError('Customer login is deactivated.');
+        if ($cust['status'] !== ($pendingApproval ? 'pending' : 'active')) throw new DomainError('Customer login is deactivated.');
+        $status = $pendingApproval ? 'Inactive' : 'Active';
         for ($try = 0; $try < 10; $try++) {
             $no = self::generateNumber();
             try {
                 $id = Db::insert('INSERT INTO bank_accounts (account_number, customer_id, account_type_id, balance, status, created_by, opened_at)
-                                  VALUES (?,?,?,0.00,\'Active\',?,?)', [$no, $customerId, $typeId, $actorId, Clock::sql()]);
+                                  VALUES (?,?,?,0.00,?,?,?)', [$no, $customerId, $typeId, $status, $actorId, Clock::sql()]);
             } catch (PDOException $e) {
                 if ($e->getCode() === '23000' && str_contains($e->getMessage(), 'uq_account_number')) continue;
                 throw $e;
@@ -58,7 +62,7 @@ final class AccountService
     public static function find(int $id): ?array
     {
         return Db::one('SELECT a.*, t.name AS type_name, t.code AS type_code, c.full_name AS customer_name, c.user_id AS owner_user_id,
-                               c.customer_no, c.id AS customer_id
+                               c.customer_no, c.id AS customer_id, c.assigned_employee_id
                         FROM bank_accounts a JOIN account_types t ON t.id = a.account_type_id JOIN customers c ON c.id = a.customer_id
                         WHERE a.id = ?', [$id]);
     }
@@ -83,7 +87,8 @@ final class AccountService
 
     /**
      * Ownership guard (acceptance #1): customers may only see their own accounts;
-     * staff need accounts.view_all. Throws AccessDenied otherwise.
+     * staff need accounts.view_all, and employees only reach customers assigned to them.
+     * Throws AccessDenied otherwise.
      */
     public static function authorize(int $accountId, array $user): array
     {
@@ -97,7 +102,15 @@ final class AccountService
         }
         if (!Rbac::roleCan($user['role'], 'accounts.view_all')) throw new AccessDenied('accounts.view_all');
         if (!$a) throw new DomainError('Account not found.');
+        CustomerService::assertAssigned($user, $a['assigned_employee_id'], 'bank_account', $accountId);
         return $a;
+    }
+
+    /** Ids of every account whose customer is assigned to the given employee. */
+    public static function idsForEmployee(int $employeeId): array
+    {
+        return array_map('intval', array_column(Db::all('SELECT a.id FROM bank_accounts a JOIN customers c ON c.id = a.customer_id
+                                                         WHERE c.assigned_employee_id = ?', [$employeeId]), 'id'));
     }
 
     /** Employee maintenance: activate / deactivate / lock (acceptance #18 — actor recorded). */

@@ -15,7 +15,7 @@ final class Rbac
         'manager' => ['dashboard.manager','txn.approve','txn.reverse','fraud.review','employees.monitor','audit.view',
                       'customers.view','accounts.view_all','txn.view_all','reports.view','notifications.view','profile.password'],
         'employee' => ['dashboard.employee','customers.create','customers.update','customers.view','accounts.view_all',
-                       'accounts.maintain','txn.deposit_any','txn.view_all','notifications.view','profile.password'],
+                       'accounts.maintain','txn.deposit_any','txn.withdraw_any','txn.transfer_any','txn.view_all','notifications.view','profile.password'],
         'customer' => ['dashboard.customer','accounts.own','txn.own','notifications.view','profile.password'],
     ];
 
@@ -25,7 +25,9 @@ final class Rbac
         'limits.manage' => ['admin'], 'backup.manage' => ['admin'], 'security.monitor' => ['admin'],
         'dashboard.admin' => ['admin'],
         'txn.approve' => ['manager'], 'txn.reverse' => ['manager'], 'dashboard.manager' => ['manager'],
-        'txn.own' => ['customer'], 'accounts.own' => ['customer'], 'dashboard.customer' => ['customer'],
+        'txn.own' => ['customer'],
+        // Counter withdrawals/transfers stay with employees so managers only ever approve, never initiate.
+        'txn.withdraw_any' => ['employee'], 'txn.transfer_any' => ['employee'], 'accounts.own' => ['customer'], 'dashboard.customer' => ['customer'],
     ];
 
     private static array $cache = [];

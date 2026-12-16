@@ -19,15 +19,13 @@ if (Request::isPost()) {
 }
 
 $q = mb_substr(Request::get('q'), 0, 60);
-$mine = Request::get('mine') === '1' && $u['role'] === 'employee';
-$rows = CustomerService::directory($q, $mine ? $u['id'] : null, 300);
+$rows = CustomerService::directory($q, CustomerService::scopeFor($u), 300); // employees: assigned customers only
 $customers = count(array_unique(array_column($rows, 'customer_id')));
 View::header('Customers', 'One row per account. Search by name, customer ID, username or account number.');
 ?>
 <form class="card filters-card mb-section" method="get" role="search">
   <div class="filters">
     <div class="wide"><label class="form-label" for="q">Search</label><input class="form-control" type="search" id="q" name="q" placeholder="Name, customer ID, email, username or account number" value="<?= View::e($q) ?>" maxlength="60"></div>
-    <?php if ($u['role'] === 'employee'): ?><div class="form-check align-self-center mt-4"><input class="form-check-input" type="checkbox" id="mine" name="mine" value="1"<?= $mine ? ' checked' : '' ?>><label class="form-check-label" for="mine">Assigned to me</label></div><?php endif; ?>
     <div><button class="btn btn-primary w-100" type="submit"><?= Icon::svg('search', 'icon-sm') ?>Search</button></div>
   </div>
 </form>

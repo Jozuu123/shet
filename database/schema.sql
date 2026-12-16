@@ -32,7 +32,7 @@ CREATE TABLE users (
   full_name VARCHAR(120) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
   role_id TINYINT UNSIGNED NOT NULL,
-  status ENUM('active','inactive') NOT NULL DEFAULT 'active',
+  status ENUM('active','inactive','pending','rejected') NOT NULL DEFAULT 'active', -- pending/rejected: self-registrations awaiting or refused employee approval
   failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
   locked_until DATETIME NULL,
   last_login_at DATETIME NULL,

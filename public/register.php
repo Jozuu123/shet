@@ -10,7 +10,7 @@ if (Request::isPost()) {
     try {
         $type = in_array($in['account_type'], ['1', '2'], true) ? (int)$in['account_type'] : 1;
         $r = CustomerService::create($in + ['password' => (string)($_POST['password'] ?? ''), 'password_confirm' => (string)($_POST['password_confirm'] ?? '')], null, $type);
-        Session::flash('success', 'Registration complete. Your new account ' . $r['account']['account_number'] . ' starts with a zero balance. Please sign in.');
+        Session::flash('success', 'Registration received. A bank employee will review it, and you can sign in once it is approved. Your account number will be ' . $r['account']['account_number'] . '.');
         View::redirect('login.php');
     } catch (DomainError $e) {
         Session::flash('danger', $e->getMessage());
@@ -20,7 +20,7 @@ if (Request::isPost()) {
 View::authHeader('Open an account', true);
 ?>
 <h1>Open an account</h1>
-<p class="lede">Creates your sign-in and a first bank account. It starts at a zero balance; money arrives only through recorded deposits.</p>
+<p class="lede">Creates your sign-in and a first bank account at a zero balance. A bank employee reviews every registration; you can sign in once it is approved.</p>
 <form method="post" class="needs-validation row g-3" novalidate>
   <?= Csrf::field() ?>
   <div class="col-md-6"><label class="form-label" for="full_name">Full name</label>

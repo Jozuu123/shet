@@ -6,6 +6,7 @@ $u = Rbac::require('customers.view');
 $id = Request::int('id');
 $c = CustomerService::find($id);
 if (!$c) { Session::flash('warning', 'Customer not found.'); View::redirect('customers.php'); }
+CustomerService::assertAssigned($u, $c['assigned_employee_id'], 'customer', $id); // employees: assigned customers only
 
 if (Request::isPost()) {
     try {
@@ -16,6 +17,10 @@ if (Request::isPost()) {
             Rbac::require('accounts.maintain');
             $a = AccountService::open($id, Request::post('account_type') === '2' ? 2 : 1, $u['id']);
             Session::flash('success', "Account {$a['account_number']} opened with a zero balance.");
+        } elseif (Request::post('action') === 'assign') {
+            Rbac::require('employees.monitor');
+            CustomerService::assign($id, Request::int('employee_id'), $u);
+            Session::flash('success', 'Customer reassigned.');
         }
     } catch (DomainError $e) {
         Session::flash('danger', $e->getMessage());
@@ -40,8 +45,16 @@ View::header($c['full_name'], 'Customer ' . $c['customer_no']);
     <dl class="kv mb-3">
       <dt>Username</dt><dd><?= View::e($c['username']) ?></dd>
       <dt>Sign-in</dt><dd><?= Ui::status($c['user_status']) ?></dd>
-      <dt>Assigned to</dt><dd><?= View::e($c['employee_name'] ?? '—') ?></dd>
+      <dt>Assigned to</dt><dd><?= View::e($c['employee_name'] ?? 'Unassigned') ?></dd>
     </dl>
+  <?php if (Rbac::can('employees.monitor')): $emps = CustomerService::employees(); ?>
+    <form method="post" class="d-flex gap-2 mb-3"><?= Csrf::field() ?><input type="hidden" name="action" value="assign">
+      <select class="form-select form-select-sm" name="employee_id" aria-label="Assign to employee">
+        <?php foreach ($emps as $e): ?><option value="<?= (int)$e['id'] ?>"<?= (int)$e['id'] === (int)$c['assigned_employee_id'] ? ' selected' : '' ?>><?= View::e($e['full_name'] . ' (' . $e['username'] . ')') ?></option><?php endforeach; ?>
+      </select>
+      <?= Ui::submit('Reassign', 'users', 'btn-secondary btn-sm text-nowrap') ?>
+    </form>
+  <?php endif; ?>
   <?php if (Rbac::can('customers.update')): ?>
     <form method="post" class="needs-validation row g-2" novalidate><?= Csrf::field() ?><input type="hidden" name="action" value="update">
       <div class="col-12"><label class="form-label" for="full_name">Full name</label><input class="form-control" id="full_name" name="full_name" required maxlength="120" value="<?= View::e($c['full_name']) ?>"></div>

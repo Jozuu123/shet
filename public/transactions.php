@@ -17,7 +17,10 @@ if ($isCustomer) {
         $f['account_ids'] = $mine;
     }
 } elseif ($accountId) {
+    AccountService::authorize($accountId, $u); // employees: assigned customers only
     $f['account_ids'] = [$accountId];
+} elseif ($u['role'] === 'employee') {
+    $f['account_ids'] = AccountService::idsForEmployee($u['id']);
 }
 $rows = ReportService::history($f, 500);
 

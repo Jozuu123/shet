@@ -99,3 +99,76 @@ test('tampered role_permissions row still cannot give employee admin power', fun
     Rbac::clearCache();
     assert_true(!Rbac::roleCan('employee', 'users.manage'));
 });
+test('employees only reach customers assigned to them', function () {
+    fresh_db();
+    UserService::createStaff(['role' => 'employee', 'username' => 'emp2', 'email' => 'e2@x.io', 'full_name' => 'Emp Two', 'password' => 'Passw0rd1'], user('admin'));
+    $emp2 = user('emp2');
+    fund(1, '500.00');
+    $txn = (int)Db::value('SELECT id FROM transactions ORDER BY id DESC LIMIT 1');
+    // Seed customers belong to employee #3: emp2 is refused everywhere, and every refusal is audited.
+    $before = audit_count('access.denied');
+    assert_throws(fn() => AccountService::authorize(1, $emp2), AccessDenied::class);
+    assert_throws(fn() => TransactionService::deposit($emp2, 1, '10.00'), AccessDenied::class);
+    assert_throws(fn() => TransactionService::quote($emp2, 'deposit', 1, null, '10.00'), AccessDenied::class);
+    assert_throws(fn() => TransactionService::authorizeView($txn, $emp2), AccessDenied::class);
+    assert_throws(fn() => CustomerService::update(1, ['full_name' => 'X Y', 'email' => 'relos@banksim.local'], $emp2), AccessDenied::class);
+    assert_eq($before + 5, audit_count('access.denied'));
+    assert_eq('500.00', balance(1));
+    assert_eq([], CustomerService::directory('', CustomerService::scopeFor($emp2)));
+    assert_eq([], AccountService::idsForEmployee($emp2['id']));
+    // The assigned employee keeps full access; managers stay bank-wide.
+    assert_eq('1000000016', AccountService::authorize(1, user('employee'))['account_number']);
+    assert_eq('1000000016', AccountService::authorize(1, user('manager'))['account_number']);
+    assert_eq(null, CustomerService::scopeFor(user('manager')));
+});
+test('manager reassigns a customer; access moves with it', function () {
+    fresh_db();
+    UserService::createStaff(['role' => 'employee', 'username' => 'emp2', 'email' => 'e2@x.io', 'full_name' => 'Emp Two', 'password' => 'Passw0rd1'], user('admin'));
+    $emp2 = user('emp2');
+    assert_throws(fn() => CustomerService::assign(1, $emp2['id'], user('employee')), AccessDenied::class);
+    expect_domain(fn() => CustomerService::assign(1, user('manager')['id'], user('manager')), 'active employee');
+    CustomerService::assign(1, $emp2['id'], user('manager'));
+    assert_eq(1, audit_count('customer.assign'));
+    assert_eq('1000000016', AccountService::authorize(1, $emp2)['account_number']);
+    assert_throws(fn() => AccountService::authorize(1, user('employee')), AccessDenied::class);
+    expect_domain(fn() => CustomerService::assign(1, $emp2['id'], user('manager')), 'already assigned');
+});
+test('self-registration waits for an employee; the approver becomes the assigned employee', function () {
+    fresh_db();
+    UserService::createStaff(['role' => 'employee', 'username' => 'emp2', 'email' => 'e2@x.io', 'full_name' => 'Emp Two', 'password' => 'Passw0rd1'], user('admin'));
+    $r = CustomerService::create(['username' => 'selfreg', 'email' => 's@x.io', 'full_name' => 'Self Reg', 'password' => 'Passw0rd1'], null, 1);
+    $cid = $r['customer_id'];
+    // Pending: no sign-in, account inactive, nobody assigned, invisible to every employee.
+    assert_eq('pending', (string)Db::value('SELECT status FROM users WHERE id = ?', [$r['user_id']]));
+    assert_eq('Inactive', $r['account']['status']);
+    assert_eq(null, Db::value('SELECT assigned_employee_id FROM customers WHERE id = ?', [$cid]));
+    expect_domain(fn() => AuthService::attemptPassword('selfreg', 'Passw0rd1'), 'waiting for approval');
+    expect_domain(fn() => AuthService::attemptPassword('selfreg', 'wrong-pass'), 'invalid');
+    assert_throws(fn() => AccountService::authorize((int)$r['account']['id'], user('emp2')), AccessDenied::class);
+    assert_eq(1, CustomerService::pendingCount());
+    assert_true((int)Db::value("SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.username IN ('employee','emp2') AND n.title = 'New registration to review'") === 2);
+    // Only employees decide; a manager can neither approve nor reassign a pending registration.
+    assert_throws(fn() => CustomerService::approveRegistration($cid, user('manager')), AccessDenied::class);
+    expect_domain(fn() => CustomerService::assign($cid, user('emp2')['id'], user('manager')), 'waiting for an employee');
+    // emp2 approves: sign-in and account become active, and the customer is assigned to emp2.
+    CustomerService::approveRegistration($cid, user('emp2'));
+    assert_eq('active', (string)Db::value('SELECT status FROM users WHERE id = ?', [$r['user_id']]));
+    assert_eq('Active', (string)Db::value('SELECT status FROM bank_accounts WHERE customer_id = ?', [$cid]));
+    assert_eq((string)user('emp2')['id'], (string)Db::value('SELECT assigned_employee_id FROM customers WHERE id = ?', [$cid]));
+    assert_eq(1, audit_count('customer.approve'));
+    assert_true(isset(AuthService::attemptPassword('selfreg', 'Passw0rd1')['user_id']));
+    assert_throws(fn() => AccountService::authorize((int)$r['account']['id'], user('employee')), AccessDenied::class);
+    // A second decision on the same registration is refused.
+    expect_domain(fn() => CustomerService::approveRegistration($cid, user('employee')), 'already handled');
+    assert_eq(0, CustomerService::pendingCount());
+});
+test('rejected registration cannot sign in; reason is required', function () {
+    fresh_db();
+    $r = CustomerService::create(['username' => 'selfrej', 'email' => 'r@x.io', 'full_name' => 'Self Rej', 'password' => 'Passw0rd1'], null, 1);
+    expect_domain(fn() => CustomerService::rejectRegistration($r['customer_id'], '  ', user('employee')), 'reason');
+    CustomerService::rejectRegistration($r['customer_id'], 'Could not verify identity', user('employee'));
+    assert_eq('rejected', (string)Db::value('SELECT status FROM users WHERE id = ?', [$r['user_id']]));
+    assert_eq(null, Db::value('SELECT assigned_employee_id FROM customers WHERE id = ?', [$r['customer_id']]));
+    expect_domain(fn() => AuthService::attemptPassword('selfrej', 'Passw0rd1'), 'not approved');
+    assert_eq(1, audit_count('customer.reject'));
+});

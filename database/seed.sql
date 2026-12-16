@@ -15,7 +15,7 @@ INSERT INTO role_permissions (role_id, permission) VALUES
  (2,'audit.view'),(2,'customers.view'),(2,'accounts.view_all'),(2,'txn.view_all'),(2,'reports.view'),
  (2,'notifications.view'),(2,'profile.password'),
  (3,'dashboard.employee'),(3,'customers.create'),(3,'customers.update'),(3,'customers.view'),(3,'accounts.view_all'),
- (3,'accounts.maintain'),(3,'txn.deposit_any'),(3,'txn.view_all'),(3,'notifications.view'),(3,'profile.password'),
+ (3,'accounts.maintain'),(3,'txn.deposit_any'),(3,'txn.withdraw_any'),(3,'txn.transfer_any'),(3,'txn.view_all'),(3,'notifications.view'),(3,'profile.password'),
  (4,'dashboard.customer'),(4,'accounts.own'),(4,'txn.own'),(4,'notifications.view'),(4,'profile.password');
 
 INSERT INTO users (id, username, email, full_name, password_hash, role_id, created_at) VALUES

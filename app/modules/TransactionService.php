@@ -73,7 +73,12 @@ final class TransactionService
             AccountService::authorize($own, $actor); // throws AccessDenied if not the owner (#1)
             return 'customer';
         }
-        if ($type === 'deposit' && Rbac::roleCan($actor['role'], 'txn.deposit_any')) return $actor['role'];
+        $staffPerm = ['deposit' => 'txn.deposit_any', 'withdrawal' => 'txn.withdraw_any', 'transfer' => 'txn.transfer_any'][$type] ?? null;
+        if ($staffPerm && Rbac::roleCan($actor['role'], $staffPerm)) {
+            // Employees: only on accounts of customers assigned to them (a transfer may go to any account).
+            AccountService::authorize((int)($type === 'deposit' ? $toId : $fromId), $actor);
+            return $actor['role'];
+        }
         Audit::log('access.denied', 'transaction', null, "Role {$actor['role']} attempted a $type", $actor['id']);
         throw new AccessDenied("cannot perform $type");
     }
@@ -84,6 +89,8 @@ final class TransactionService
         $desc = mb_substr(trim($desc), 0, 255);
         $channel = self::authorizeActor($type, $actor, $fromId, $toId);
         if ($channel === 'customer') PinService::verify($actor['id'], (string)$pin); // #9
+        // Counter withdrawal/transfer: money leaves the customer's account, so the customer authorises it with their own PIN.
+        elseif ($type !== 'deposit') PinService::verify((int)AccountService::find((int)$fromId)['owner_user_id'], (string)$pin);
 
         try {
             return Db::tx(fn() => self::processLocked($type, $actor, $channel, $fromId, $toId, $amount, $desc));
@@ -242,14 +249,15 @@ final class TransactionService
     public static function find(int $id): ?array
     {
         return Db::one('SELECT t.*, fa.account_number AS from_number, ta.account_number AS to_number, u.full_name AS initiated_by_name,
-                               fc.user_id AS from_owner, tc.user_id AS to_owner
+                               fc.user_id AS from_owner, tc.user_id AS to_owner,
+                               fc.assigned_employee_id AS from_assigned, tc.assigned_employee_id AS to_assigned
                         FROM transactions t
                         LEFT JOIN bank_accounts fa ON fa.id = t.from_account_id LEFT JOIN customers fc ON fc.id = fa.customer_id
                         LEFT JOIN bank_accounts ta ON ta.id = t.to_account_id LEFT JOIN customers tc ON tc.id = ta.customer_id
                         JOIN users u ON u.id = t.initiated_by WHERE t.id = ?', [$id]);
     }
 
-    /** Customer may view a transaction only if they own one of its accounts. */
+    /** Customers: only if they own one of its accounts. Employees: assigned customers' accounts or their own entries. */
     public static function authorizeView(int $id, array $user): array
     {
         $t = self::find($id);
@@ -262,6 +270,11 @@ final class TransactionService
         }
         if (!Rbac::roleCan($user['role'], 'txn.view_all')) throw new AccessDenied('txn.view_all');
         if (!$t) throw new DomainError('Transaction not found.');
+        // Employees: transactions on their assigned customers' accounts, or ones they recorded themselves.
+        if ($user['role'] === 'employee' && (int)$t['initiated_by'] !== $user['id']) {
+            $mine = (int)$t['from_assigned'] === $user['id'] ? $t['from_assigned'] : $t['to_assigned'];
+            CustomerService::assertAssigned($user, $mine, 'transaction', $id);
+        }
         return $t;
     }
 

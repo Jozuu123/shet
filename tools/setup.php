@@ -18,7 +18,14 @@ foreach (['banking_sim', 'banking_sim_test'] as $db) {
     $exists = (bool)$pdo->query("SHOW DATABASES LIKE '$db'")->fetch();
     if ($exists && !$reset && $db === 'banking_sim') {
         $has = (bool)$pdo->query("SHOW TABLES FROM `$db` LIKE 'users'")->fetch();
-        if ($has) { echo "$db already set up (use --reset to reload)\n"; continue; }
+        if ($has) {
+            // Idempotent upgrade for databases created before registration approval existed.
+            $pdo->exec("ALTER TABLE `$db`.`users` MODIFY status ENUM('active','inactive','pending','rejected') NOT NULL DEFAULT 'active'");
+            $pdo->exec("INSERT IGNORE INTO `$db`.`role_permissions` (role_id, permission)
+                        SELECT id, p.perm FROM `$db`.`roles` JOIN (SELECT 'txn.withdraw_any' AS perm UNION SELECT 'txn.transfer_any') p WHERE name = 'employee'");
+            echo "$db already set up (use --reset to reload); schema upgrades applied\n";
+            continue;
+        }
     }
     $pdo->exec("CREATE DATABASE IF NOT EXISTS `$db` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $pdo->exec("USE `$db`");

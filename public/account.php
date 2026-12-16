@@ -47,6 +47,8 @@ View::header('Account ' . Ui::mask($a['account_number']), $a['type_name'] . ' ac
         <a class="btn btn-ghost-light" href="<?= View::e(View::url('transact.php?type=transfer')) ?>"><?= Icon::svg('send', 'icon-sm') ?>Transfer</a>
       <?php elseif (Rbac::can('txn.deposit_any') && $a['status'] === 'Active'): ?>
         <a class="btn btn-on-card" href="<?= View::e(View::url('transact.php?account=' . $a['account_number'])) ?>"><?= Icon::svg('deposit', 'icon-sm') ?>Record deposit</a>
+        <?php if (Rbac::can('txn.withdraw_any')): ?><a class="btn btn-ghost-light" href="<?= View::e(View::url('transact.php?type=withdrawal&account=' . $a['account_number'])) ?>"><?= Icon::svg('withdraw', 'icon-sm') ?>Withdraw</a><?php endif; ?>
+        <?php if (Rbac::can('txn.transfer_any')): ?><a class="btn btn-ghost-light" href="<?= View::e(View::url('transact.php?type=transfer&account=' . $a['account_number'])) ?>"><?= Icon::svg('send', 'icon-sm') ?>Transfer</a><?php endif; ?>
       <?php endif; ?>
       <a class="btn btn-ghost-light" href="<?= View::e(View::url('statement.php?account=' . $id)) ?>"><?= Icon::svg('file', 'icon-sm') ?>Statement</a>
       <a class="btn btn-ghost-light" href="<?= View::e(View::url('transactions.php?account=' . $id)) ?>"><?= Icon::svg('history', 'icon-sm') ?>History</a>

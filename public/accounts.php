@@ -46,8 +46,9 @@ if ($isCustomer):
     $p = [];
     if ($q !== '') { $sql .= ' AND (a.account_number LIKE ? OR c.full_name LIKE ? OR c.customer_no LIKE ?)'; array_push($p, "%$q%", "%$q%", "%$q%"); }
     if (in_array($status, ['Active', 'Inactive', 'Locked', 'Closed'], true)) { $sql .= ' AND a.status = ?'; $p[] = $status; }
+    if ($scope = CustomerService::scopeFor($u)) { $sql .= ' AND c.assigned_employee_id = ?'; $p[] = $scope; } // employees: assigned customers only
     $rows = Db::all($sql . ' ORDER BY a.id DESC LIMIT 300', $p);
-    View::header('Accounts', 'All bank accounts. Search by number or customer.'); ?>
+    View::header('Accounts', $scope ? 'Accounts of customers assigned to you.' : 'All bank accounts. Search by number or customer.'); ?>
   <form class="card filters-card mb-section" method="get" role="search">
     <div class="filters">
       <div class="wide"><label class="form-label" for="q">Search</label><input class="form-control" id="q" type="search" name="q" placeholder="Account number, customer name or ID" value="<?= View::e($q) ?>"></div>

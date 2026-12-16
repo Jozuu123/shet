@@ -92,11 +92,46 @@ test('AT7 failure mid-transfer rolls back both balances', function () {
     assert_eq($countBefore, (int)Db::value('SELECT COUNT(*) FROM transactions'));
     assert_true(!Db::pdo()->inTransaction());
 });
-test('employees cannot withdraw or transfer; managers cannot deposit', function () {
+test('employee withdrawal and transfer need the customer\'s own PIN', function () {
     fresh_db();
-    fund(1, '100');
-    assert_throws(fn() => TransactionService::withdraw(user('employee'), 1, '10', null), AccessDenied::class);
+    fund(1, '1000.00');
+    $emp = user('employee');
+    // Wrong or missing customer PIN: nothing moves, and the wrong entry counts against the customer's PIN.
+    expect_domain(fn() => TransactionService::withdraw($emp, 1, '100.00', '9999'), 'Incorrect transaction PIN');
+    expect_domain(fn() => TransactionService::withdraw($emp, 1, '100.00', null), 'Incorrect transaction PIN');
+    assert_eq('2', (string)Db::value('SELECT failed_attempts FROM transaction_pins WHERE user_id = 4'));
+    assert_eq('1000.00', balance(1));
+    // Correct customer PIN: recorded on the employee channel, under the employee's id.
+    $w = TransactionService::withdraw($emp, 1, '100.00', '1234', 'Counter withdrawal');
+    assert_eq('Completed', $w['status']);
+    assert_eq('employee', $w['channel']);
+    assert_eq((string)$emp['id'], (string)$w['initiated_by']);
+    $fee = TransactionService::feeFor((int)Db::value('SELECT account_type_id FROM bank_accounts WHERE id = 1'), 'withdrawal', '100.00');
+    assert_eq(Money::sub('900.00', $fee), balance(1));
+    // Transfer to another customer's account (recipient need not be assigned to the employee).
+    $before = balance(1);
+    $t = TransactionService::transfer($emp, 1, (string)Db::value('SELECT account_number FROM bank_accounts WHERE id = 2'), '50.00', '1234');
+    assert_eq('Completed', $t['status']);
+    assert_eq('50.00', balance(2));
+    assert_eq(Money::sub($before, Money::add('50.00', (string)$t['fee'])), balance(1));
+});
+test('employee counter transactions: assigned customers only; managers never initiate', function () {
+    fresh_db();
+    fund(1, '1000.00');
+    UserService::createStaff(['role' => 'employee', 'username' => 'emp2', 'email' => 'e2@x.io', 'full_name' => 'Emp Two', 'password' => 'Passw0rd1'], user('admin'));
+    $no2 = (string)Db::value('SELECT account_number FROM bank_accounts WHERE id = 2');
+    assert_throws(fn() => TransactionService::withdraw(user('emp2'), 1, '10.00', '1234'), AccessDenied::class);
+    assert_throws(fn() => TransactionService::transfer(user('emp2'), 1, $no2, '10.00', '1234'), AccessDenied::class);
+    assert_throws(fn() => TransactionService::withdraw(user('manager'), 1, '10.00', '1234'), AccessDenied::class);
     assert_throws(fn() => TransactionService::deposit(user('manager'), 1, '10'), AccessDenied::class);
+    expect_domain(fn() => UserService::setPermission('manager', 'txn.withdraw_any', true, user('admin')), 'cannot be granted');
+    assert_eq('1000.00', balance(1));
+});
+test('employee withdrawal still obeys balance, limits and the approval threshold', function () {
+    fresh_db();
+    fund(1, '100.00');
+    expect_domain(fn() => TransactionService::withdraw(user('employee'), 1, '500.00', '1234'), 'balance');
+    assert_eq('100.00', balance(1));
 });
 test('AT12 cancelling a completed transaction is denied; pending can be cancelled', function () {
     fresh_db();

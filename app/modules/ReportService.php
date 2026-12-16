@@ -214,7 +214,7 @@ final class ReportService
         $tomorrow = Clock::now()->modify('+1 day')->format('Y-m-d') . ' 00:00:00';
         $sum = fn(string $type) => bcadd((string)Db::value("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE txn_type = ? AND status = 'Completed' AND processed_at >= ? AND processed_at < ?", [$type, $today, $tomorrow]), '0', 2);
         return [
-            'customers' => (int)Db::value('SELECT COUNT(*) FROM customers'),
+            'customers' => (int)Db::value('SELECT COUNT(*) FROM customers WHERE assigned_employee_id = ?', [$employeeId]),
             'active_accounts' => (int)Db::value("SELECT COUNT(*) FROM bank_accounts WHERE status = 'Active'"),
             'deposits_today' => $sum('deposit'),
             'withdrawals_today' => $sum('withdrawal'),
@@ -274,23 +274,33 @@ final class ReportService
             'deposits_today' => (int)Db::value("SELECT COUNT(*) FROM transactions WHERE initiated_by = ? AND created_at >= ?", [$employeeId, Clock::today() . ' 00:00:00']),
             'customers' => (int)Db::value('SELECT COUNT(*) FROM customers'),
             'recent' => self::history(['initiated_by' => $employeeId], 8),
-            'accounts' => (int)Db::value('SELECT COUNT(*) FROM bank_accounts'),
+            'accounts' => count(AccountService::idsForEmployee($employeeId)),
             'processed' => (int)Db::value("SELECT COUNT(*) FROM transactions WHERE initiated_by = ? AND status = 'Completed'", [$employeeId]),
-            'attention' => self::attention(),
+            'attention' => self::attention(8, AccountService::idsForEmployee($employeeId)),
         ];
     }
 
-    /** Transactions that need follow-up: awaiting manager approval, or blocked/failed in the last 7 days. */
-    public static function attention(int $limit = 8): array
+    /**
+     * Transactions that need follow-up: awaiting manager approval, or blocked/failed in the last 7 days.
+     * $accountIds limits it to those accounts (an employee's assigned customers); null = bank-wide.
+     */
+    public static function attention(int $limit = 8, ?array $accountIds = null): array
     {
+        $since = Clock::sql(Clock::now()->modify('-7 days'));
+        $where = "(t.status = 'Pending' OR (t.status IN ('Blocked','Failed') AND t.created_at >= ?))";
+        $p = [$since];
+        if ($accountIds !== null) {
+            if (!$accountIds) return ['count' => 0, 'rows' => []];
+            $in = implode(',', array_fill(0, count($accountIds), '?'));
+            $where .= " AND (t.from_account_id IN ($in) OR t.to_account_id IN ($in))";
+            $p = array_merge($p, $accountIds, $accountIds);
+        }
         $sql = "SELECT t.*, fa.account_number AS from_number, ta.account_number AS to_number, u.full_name AS initiated_by_name
                 FROM transactions t LEFT JOIN bank_accounts fa ON fa.id = t.from_account_id
                 LEFT JOIN bank_accounts ta ON ta.id = t.to_account_id JOIN users u ON u.id = t.initiated_by
-                WHERE t.status = 'Pending' OR (t.status IN ('Blocked','Failed') AND t.created_at >= ?)
-                ORDER BY t.status = 'Pending' DESC, t.id DESC LIMIT " . max(1, min(50, $limit));
-        $since = Clock::sql(Clock::now()->modify('-7 days'));
-        $count = (int)Db::value("SELECT COUNT(*) FROM transactions WHERE status = 'Pending' OR (status IN ('Blocked','Failed') AND created_at >= ?)", [$since]);
-        return ['count' => $count, 'rows' => Db::all($sql, [$since])];
+                WHERE $where ORDER BY t.status = 'Pending' DESC, t.id DESC LIMIT " . max(1, min(50, $limit));
+        $count = (int)Db::value("SELECT COUNT(*) FROM transactions t WHERE $where", $p);
+        return ['count' => $count, 'rows' => Db::all($sql, $p)];
     }
 
     public static function audit(array $f, int $limit = 300): array

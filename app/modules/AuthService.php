@@ -33,13 +33,22 @@ final class AuthService
             $mins = (int)ceil(((new DateTimeImmutable($u['locked_until']))->getTimestamp() - $now->getTimestamp()) / 60);
             throw new DomainError("This account is temporarily locked after repeated failed logins. Try again in about $mins minute(s).");
         }
-        if ($u['status'] !== 'active') {
+        if ($u['status'] === 'inactive') {
             self::recordAttempt($uid, $username, false, 'inactive');
             throw new DomainError('This user account is deactivated. Contact the administrator.');
         }
         if (!password_verify($password, $u['password_hash'])) {
             self::registerFailure($u, 'bad_password');
             throw new DomainError(self::lockedNow($uid) ? 'Too many failed attempts. This account is temporarily locked.' : $generic);
+        }
+        // Registration state is only revealed to someone who knows the password.
+        if ($u['status'] === 'pending') {
+            self::recordAttempt($uid, $username, false, 'pending_approval');
+            throw new DomainError('Your registration is waiting for approval by bank staff. You can sign in once an employee approves it.');
+        }
+        if ($u['status'] !== 'active') {
+            self::recordAttempt($uid, $username, false, 'registration_rejected');
+            throw new DomainError('Your registration was not approved. Contact the bank for details.');
         }
         if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
             Db::run('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $uid]);

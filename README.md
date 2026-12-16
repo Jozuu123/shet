@@ -11,6 +11,7 @@ No frameworks, no CDNs, no external services. Scope: `docs/REQUIREMENTS.md`.
    C:\xampp\php\php.exe tools\setup.php
    ```
    (`--reset` reloads `banking_sim` from scratch.) This writes `app/config/local.php` (machine-local DB password, git-ignored).
+   Re-running it without `--reset` keeps your data and applies any schema upgrades (run it after `git pull`).
 3. Expose the project to Apache (one time):
    ```powershell
    New-Item -ItemType Junction -Path C:\xampp\htdocs\banking-sim -Target "C:\banking-sim"
@@ -57,9 +58,12 @@ Flows with an explicit confirmation step: customer deposit/withdrawal (dialog sh
 written until `step=confirm`), manager approve/reject (dialog with full transaction details; rejection reason required, also
 enforced by `ApprovalService::reject`).
 
+Employees only see and serve customers assigned to them (`CustomerService::assertAssigned`); managers and admins are bank-wide.
+Online registrations stay `pending` (no sign-in, account Inactive) until an employee approves them; that employee becomes the assigned employee.
+
 ## Pages
 Login/Registration · OTP · Forgot password · Dashboards (admin, manager, employee, customer) · Accounts / Account detail (closure, maintenance) ·
-Customers / Customer detail · Transact (deposit, withdraw, transfer with confirmation + PIN) · Transaction history (search/filter) ·
+Customers / Customer detail (manager reassignment) · Registrations (employee approves online sign-ups and becomes the assigned employee) · Transact (deposit, withdraw, transfer with confirmation + PIN) · Transaction history (search/filter) ·
 Transaction detail (cancel / reverse) · Approvals · Fraud Monitor · Reports · Audit Trail · Users & Roles · Configuration · Backups ·
 Notifications · Statement (printable) · Transaction PIN · Change password.
 

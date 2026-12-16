@@ -172,12 +172,16 @@ if ($role === 'customer') {
 } elseif ($role === 'employee') {
     $s = ReportService::employeeSummary($u['id']);
     $q = mb_substr(Request::get('q'), 0, 60);
-    $dir = CustomerService::directory($q, null, 12);
+    $dir = CustomerService::directory($q, $u['id'], 12);
     View::header('Dashboard', 'Customers, deposits and items that need follow-up.');
+    $regs = CustomerService::pendingCount();
     ?>
+    <?php if ($regs): ?>
+    <div class="alert alert-info mb-section" role="status"><?= Icon::svg('users') ?><span><?= $regs === 1 ? '1 online registration is' : $regs . ' online registrations are' ?> waiting for approval. <a href="<?= View::e(View::url('registrations.php')) ?>">Review registrations</a></span></div>
+    <?php endif; ?>
     <div class="grid grid-stats mb-section">
-      <?= Ui::statCard('Total customers', number_format($s['customers']), 'users', '', count($s['assigned']) . ' assigned to you') ?>
-      <?= Ui::statCard('Total accounts', number_format($s['accounts']), 'bank') ?>
+      <?= Ui::statCard('Your customers', number_format($s['customers']), 'users', '', 'Assigned to you') ?>
+      <?= Ui::statCard('Their accounts', number_format($s['accounts']), 'bank') ?>
       <?= Ui::statCard('Transactions you processed', number_format($s['processed']), 'check', 'ok', (int)$s['deposits_today'] . ' recorded today') ?>
       <?= Ui::statCard('Needs attention', number_format($s['attention']['count']), 'alert', $s['attention']['count'] ? 'warn' : '', 'Pending approval, or blocked in the last 7 days') ?>
     </div>
@@ -186,7 +190,7 @@ if ($role === 'customer') {
       <?= Ui::quick('transact.php', 'deposit', 'Record a deposit', 'Find a customer and confirm the amount') ?>
       <?= Ui::quick('customers.php#new', 'plus', 'Create customer', 'New profile with a zero-balance account', true) ?>
       <?= Ui::quick('transactions.php', 'receipt', 'Search transactions', 'Filter by reference, status or date', true) ?>
-      <?= Ui::quick('customers.php?mine=1', 'users', 'My customers', 'Profiles assigned to you', true) ?>
+      <?= Ui::quick('customers.php', 'users', 'My customers', 'Profiles assigned to you', true) ?>
     </div>
 
     <?= Ui::panel('Customer directory', 'Search by name, customer number or account number',

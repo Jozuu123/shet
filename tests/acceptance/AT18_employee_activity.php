@@ -9,5 +9,5 @@ test('AT18 an employee modifying an account is recorded', function () {
     $mgr = new Http(); $mgr->login('manager');
     $mgr->get('audit.php?actor=employee&action=account.status');
     see("AT18 lock $no", $mgr);
-    see('Elena Employee', $mgr);
+    see('James Paculba', $mgr);
 });

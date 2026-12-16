@@ -12,6 +12,6 @@ test('AT11 a manager approval is recorded in the audit log', function () {
     see('Completed', $mgr);
     $mgr->get('audit.php?action=txn.approved');
     see("approved {$m[1]} at", $mgr);
-    see('Marco Manager', $mgr);
+    see('Camille Mendoza', $mgr);
     assert_eq('60000.00', balance_of($c, $id));
 });

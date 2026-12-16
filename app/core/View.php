@@ -80,7 +80,7 @@ final class View
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title><?= self::e($title) ?> | BankSim</title>
+<title><?= self::e($title) ?> | SECUREBANK</title>
 <link rel="stylesheet" href="<?= self::e(self::asset('assets/css/bootstrap.min.css')) ?>">
 <link rel="stylesheet" href="<?= self::e(self::asset('assets/css/app.css')) ?>">
 </head>
@@ -122,7 +122,7 @@ final class View
   <aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <a class="brand" href="<?= self::e(self::url('dashboard.php')) ?>">
       <span class="brand-mark"><?= Icon::svg('bank') ?></span>
-      <span class="brand-name">BankSim<span class="brand-sub">Banking simulation</span></span>
+      <span class="brand-name">SECUREBANK<span class="brand-sub">Banking simulation</span></span>
     </a>
     <?php foreach ($groups as $g => $label):
         $items = array_filter(self::nav(), fn($i) => $i[4] === $g);
@@ -143,7 +143,7 @@ final class View
       <span class="avatar" aria-hidden="true"><?= self::e(Ui::initials($u['full_name'])) ?></span>
       <div class="who"><div class="name"><?= self::e($u['full_name']) ?></div><div class="role"><?= self::e($u['role_label']) ?></div></div>
       <form method="post" action="<?= self::e(self::url('logout.php')) ?>"><?= Csrf::field() ?>
-        <button class="btn btn-secondary btn-sm w-100" type="submit"><?= Icon::svg('logout', 'icon-sm') ?>Log out</button></form>
+        <button class="btn btn-secondary btn-sm w-100" type="submit" data-confirm="You'll need your password and a new verification code to sign back in." data-confirm-title="Log out of SECUREBANK?" data-confirm-ok="Log out"><?= Icon::svg('logout', 'icon-sm') ?>Log out</button></form>
     </div>
   </aside>
   <div class="scrim" id="scrim" hidden></div>
@@ -197,7 +197,7 @@ final class View
 <body>
 <div class="auth<?= $wide ? ' auth-wide' : '' ?>">
   <section class="auth-art d-print-none" aria-hidden="true">
-    <span class="brand"><span class="brand-mark"><?= Icon::svg('bank') ?></span><span class="brand-name">BankSim</span></span>
+    <span class="brand"><span class="brand-mark"><?= Icon::svg('bank') ?></span><span class="brand-name">SECUREBANK</span></span>
     <div>
       <h2>Banking operations, safely simulated.</h2>
       <p>Accounts, transfers, approvals and fraud monitoring on a local training bank. No real money moves.</p>
@@ -205,7 +205,7 @@ final class View
     <div class="auth-facts"><span class="chip"><?= Icon::svg('lock', 'icon-sm') ?>Hashed passwords and PINs</span><span class="chip"><?= Icon::svg('approve', 'icon-sm') ?>Manager approvals</span><span class="chip"><?= Icon::svg('radar', 'icon-sm') ?>Fraud rules</span></div>
   </section>
   <main class="auth-pane" id="content">
-    <a class="brand d-lg-none" href="<?= self::e(self::url('login.php')) ?>"><span class="brand-mark"><?= Icon::svg('bank') ?></span><span class="brand-name">BankSim</span></a>
+    <a class="brand d-lg-none" href="<?= self::e(self::url('login.php')) ?>"><span class="brand-mark"><?= Icon::svg('bank') ?></span><span class="brand-name">SECUREBANK</span></a>
 <?php
         self::flashes();
     }

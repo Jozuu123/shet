@@ -60,7 +60,7 @@ test('OTP stored hashed, never plaintext', function () {
 });
 test('AT25 password recovery requires a valid OTP', function () {
     fresh_db();
-    [$uid, $code] = AuthService::startRecovery('customer', 'juan@banksim.local');
+    [$uid, $code] = AuthService::startRecovery('customer', 'relos@banksim.local');
     $before = Db::value('SELECT password_hash FROM users WHERE id = ?', [$uid]);
     $wrong = $code === '000000' ? '111111' : '000000';
     expect_domain(fn() => AuthService::completeRecovery($uid, $wrong, 'NewPass123', 'NewPass123'), 'incorrect');
@@ -83,9 +83,9 @@ test('password change requires the current password and notifies', function () {
 test('recovery needs the registered email; a mismatch issues nothing', function () {
     fresh_db();
     assert_eq(null, AuthService::startRecovery('customer', 'someone@else.test'));
-    assert_eq(null, AuthService::startRecovery('nobody', 'juan@banksim.local'));
+    assert_eq(null, AuthService::startRecovery('nobody', 'relos@banksim.local'));
     assert_eq(0, (int)Db::value("SELECT COUNT(*) FROM otp_verifications WHERE purpose = 'password_reset'"));
-    assert_true(AuthService::startRecovery('customer', ' JUAN@banksim.local ') !== null);
+    assert_true(AuthService::startRecovery('customer', ' RELOS@banksim.local ') !== null);
 });
 test('OTP codes go to the simulated SMS outbox', function () {
     fresh_db();
@@ -105,7 +105,7 @@ test('OTP requests are capped per user and purpose', function () {
 });
 test('wrong recovery codes count toward lockout, and a locked account cannot reset', function () {
     fresh_db();
-    [$uid, $code] = AuthService::startRecovery('customer', 'juan@banksim.local');
+    [$uid, $code] = AuthService::startRecovery('customer', 'relos@banksim.local');
     $wrong = $code === '000000' ? '111111' : '000000';
     for ($i = 0; $i < 5; $i++) {
         try { AuthService::completeRecovery($uid, $wrong, 'NewPass123', 'NewPass123'); } catch (DomainError) {}

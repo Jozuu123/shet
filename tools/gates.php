@@ -7,12 +7,22 @@
  *   php tools/gates.php 4     # tiers 1-4 (acceptance over HTTP; needs Apache running)
  * Exit code 0 = all requested tiers green.
  * Env: BANKSIM_TEST_DSN, BANKSIM_TEST_USER, BANKSIM_TEST_PASS, BANKSIM_BASE_URL
+ * Each one left unset falls back to the standard local XAMPP value below. The DSN default is the
+ * throwaway banking_sim_test database (rebuilt before every integration test), never banking_sim.
  */
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
 $max  = (int)($argv[1] ?? 1);
 $ok   = true;
+
+foreach ([
+    'BANKSIM_TEST_DSN'  => 'mysql:host=127.0.0.1;dbname=banking_sim_test;charset=utf8mb4',
+    'BANKSIM_TEST_USER' => 'root',
+    'BANKSIM_BASE_URL'  => 'http://localhost/banking-sim/public',
+] as $name => $default) {
+    if (getenv($name) === false || getenv($name) === '') putenv("$name=$default");
+}
 
 function php_files(string $dir): array {
     if (!is_dir($dir)) return [];

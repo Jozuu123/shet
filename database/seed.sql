@@ -19,15 +19,15 @@ INSERT INTO role_permissions (role_id, permission) VALUES
  (4,'dashboard.customer'),(4,'accounts.own'),(4,'txn.own'),(4,'notifications.view'),(4,'profile.password');
 
 INSERT INTO users (id, username, email, full_name, password_hash, role_id, created_at) VALUES
- (1,'admin','admin@banksim.local','Ada Administrator','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',1,NOW()),
- (2,'manager','manager@banksim.local','Marco Manager','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',2,NOW()),
- (3,'employee','employee@banksim.local','Elena Employee','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',3,NOW()),
- (4,'customer','juan@banksim.local','Juan Dela Cruz','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',4,NOW()),
- (5,'customer2','maria@banksim.local','Maria Santos','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',4,NOW());
+ (1,'admin','admin@banksim.local','John Ray Pepito','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',1,NOW()),
+ (2,'manager','manager@banksim.local','Camille Mendoza','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',2,NOW()),
+ (3,'employee','employee@banksim.local','James Paculba','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',3,NOW()),
+ (4,'customer','Relos@banksim.local','Joshua Relos','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',4,NOW()),
+ (5,'customer2','Kurt@banksim.local','Kurt Punzalan','$2y$12$arfgOmU4SZ9DONTosegz1OczighPgUWG8ojMlFEvg5B9bFyoZLqEe',4,NOW());
 
 INSERT INTO customers (id, user_id, customer_no, full_name, email, phone, address, assigned_employee_id, created_by, created_at) VALUES
- (1,4,'C0000001','Juan Dela Cruz','juan@banksim.local','0917-000-0001','Quezon City',3,3,NOW()),
- (2,5,'C0000002','Maria Santos','maria@banksim.local','0917-000-0002','Makati City',3,3,NOW());
+ (1,4,'C0000001','Joshua Relos','Relos@banksim.local','0917-000-0001','Quezon City',3,3,NOW()),
+ (2,5,'C0000002','Kurt Punzalan','Kurt@banksim.local','0917-000-0002','Makati City',3,3,NOW());
 
 INSERT INTO account_types (id, code, name, description) VALUES
  (1,'SAV','Savings','Interest-bearing savings account'),

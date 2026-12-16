@@ -41,12 +41,12 @@ test('AT18 employee account maintenance is recorded with the employee', function
     assert_eq('employee', $row['actor_role']);
     assert_eq('Locked', (string)Db::value('SELECT status FROM bank_accounts WHERE id = 1'));
     assert_eq('3', (string)Db::value('SELECT updated_by FROM bank_accounts WHERE id = 1'));
-    CustomerService::update(1, ['full_name' => 'Juan D. Cruz', 'email' => 'juan@banksim.local', 'phone' => '0917-555-0101', 'address' => 'QC'], user('employee'));
+    CustomerService::update(1, ['full_name' => 'Joshua R. Relos', 'email' => 'relos@banksim.local', 'phone' => '0917-555-0101', 'address' => 'QC'], user('employee'));
     assert_true(str_contains((string)Db::value("SELECT description FROM audit_logs WHERE action = 'customer.update'"), '#3'));
 });
 test('customers cannot update customer profiles', function () {
     fresh_db();
-    assert_throws(fn() => CustomerService::update(1, ['full_name' => 'Hacker', 'email' => 'juan@banksim.local'], user('customer')), AccessDenied::class);
+    assert_throws(fn() => CustomerService::update(1, ['full_name' => 'Hacker', 'email' => 'relos@banksim.local'], user('customer')), AccessDenied::class);
 });
 test('AT21 closure with remaining funds is prevented with explanation', function () {
     fresh_db();

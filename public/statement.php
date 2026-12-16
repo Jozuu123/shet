@@ -36,7 +36,7 @@ View::header('Statement', $a['account_number'] . ', ' . $a['type_name']);
 <section class="card statement">
   <div class="panel-body">
   <div class="d-flex flex-wrap justify-content-between gap-3 mb-4">
-    <div><h2 class="h4 mb-1">Account statement</h2><div class="text-muted small">BankSim, a simulated banking institution</div></div>
+    <div><h2 class="h4 mb-1">Account statement</h2><div class="text-muted small">SECUREBANK, a simulated banking institution</div></div>
     <div class="text-end small"><div><strong><?= View::e($s['account']['customer_name']) ?></strong></div>
       <div class="fig"><?= View::e($s['account']['account_number']) ?>, <?= View::e($s['account']['type_name']) ?></div>
       <div><?= View::e((new DateTimeImmutable($from))->format('j M Y')) ?> to <?= View::e((new DateTimeImmutable($to))->format('j M Y')) ?></div></div>

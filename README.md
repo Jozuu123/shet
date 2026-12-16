@@ -81,8 +81,11 @@ Notifications · Statement (printable) · Transaction PIN · Change password.
 
 ## Tests / gates
 ```powershell
-$env:BANKSIM_TEST_DSN='mysql:host=127.0.0.1;dbname=banking_sim_test;charset=utf8mb4'; $env:BANKSIM_TEST_USER='root'; $env:BANKSIM_BASE_URL='http://localhost/banking-sim/public'; C:\xampp\php\php.exe tools\gates.php 4
+C:\xampp\php\php.exe tools\gates.php 4
 ```
+No setup needed on a standard XAMPP install: tiers 3-4 default to `banking_sim_test` on 127.0.0.1 as `root` (no password)
+and `http://localhost/banking-sim/public`. Override any of them with `BANKSIM_TEST_DSN`, `BANKSIM_TEST_USER`,
+`BANKSIM_TEST_PASS` or `BANKSIM_BASE_URL` (e.g. `$env:BANKSIM_TEST_PASS='...'` when MySQL root has a password).
 | Tier | Content |
 |---|---|
 | 1 | `php -l`, forbidden patterns, every page has bootstrap + `Rbac::require` |
